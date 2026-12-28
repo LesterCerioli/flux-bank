@@ -8,6 +8,7 @@ object Users : Table("users") {
     val fullName = varchar("full_name", 120)
     val email = varchar("email", 160).uniqueIndex()
     val locale = varchar("locale", 8).default("en")
+    val passwordHash = varchar("password_hash", 255).default("")
     val createdAt = timestamp("created_at")
     val updatedAt = timestamp("updated_at")
     val deletedAt = timestamp("deleted_at").nullable()

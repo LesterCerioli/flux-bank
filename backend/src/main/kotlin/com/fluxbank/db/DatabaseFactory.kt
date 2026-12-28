@@ -14,12 +14,14 @@ import java.util.UUID
 
 object DatabaseFactory {
     fun init(config: ApplicationConfig) {
-        val jdbcUrl = Env.require("DB_JDBC_URL")
+        val host = Env.require("DB_HOST")
+        val port = Env.require("DB_PORT")
+        val name = Env.require("DB_NAME")
         val user = Env.require("DB_USER")
         val password = Env.require("DB_PASSWORD")
 
         val hikari = HikariConfig().apply {
-            this.jdbcUrl = jdbcUrl
+            this.jdbcUrl = "jdbc:postgresql://$host:$port/$name"
             this.username = user
             this.password = password
             driverClassName = "org.postgresql.Driver"
