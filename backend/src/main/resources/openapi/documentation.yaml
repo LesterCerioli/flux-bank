@@ -1,132 +1,393 @@
 openapi: "3.0.3"
 info:
   title: "Flux Bank API"
-  description: "Flux Bank backend API"
+  description: "Flux Bank backend API. All endpoints require a fresh Bearer JWT obtained from POST /auth/token for each call (no token cache), except POST /auth/token and /health/swagger."
   version: "0.1.0"
 servers:
   - url: "http://localhost:3777"
 tags:
   - name: "Auth"
     description: "Authentication"
-paths:
-  /auth/token:
-    post:
-      summary: "Generate Token"
-      description: "Generates a new JWT token for API access"
-      tags:
-        - "Auth"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/GenerateTokenRequest"
-      responses:
-        "201":
-          description: "Token generated successfully"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TokenResponse"
-        "400":
-          description: "Invalid request"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "401":
-          description: "Invalid credentials"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "500":
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-  /auth/validate:
-    post:
-      summary: "Validate Token"
-      description: "Validates a JWT token"
-      tags:
-        - "Auth"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ValidateTokenRequest"
-      responses:
-        "200":
-          description: "Authorized"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ValidateTokenResponse"
-        "400":
-          description: "Invalid request body"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "401":
-          description: "NOT AUTHORIZED"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/UnauthorizedResponse"
+  - name: "Agency"
+    description: "Agency operations"
+  - name: "Account"
+    description: "Account operations"
+  - name: "Customer"
+    description: "Customer onboarding and lookup"
 components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        error: { type: string }
+        message: { type: string }
+        details: { type: string }
+        reason: { type: string }
     GenerateTokenRequest:
       type: object
       required: [client_id, secret]
       properties:
-        client_id:
-          type: string
-          example: "client_id"
-        secret:
-          type: string
-          example: "secret"
+        client_id: { type: string }
+        secret: { type: string }
+    TokenResponse:
+      type: object
+      properties:
+        token: { type: string }
+        client_id: { type: string }
+        expires_at: { type: string, format: date-time }
     ValidateTokenRequest:
       type: object
       required: [token]
       properties:
-        token:
-          type: string
-          example: "jwt-token"
-    TokenResponse:
-      type: object
-      properties:
-        token:
-          type: string
-        client_id:
-          type: string
-        expires_at:
-          type: string
-          format: date-time
+        token: { type: string }
     ValidateTokenResponse:
       type: object
       properties:
-        message:
-          type: string
-          example: "SUCCESS"
-        status:
-          type: string
-          example: "AUTHORIZED"
-    ErrorResponse:
+        message: { type: string, example: SUCCESS }
+        status: { type: string, example: AUTHORIZED }
+    AgencyRequest:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string, example: "0001" }
+        name: { type: string, example: "Downtown Branch" }
+        country: { type: string, example: "US" }
+        city: { type: string, example: "New York" }
+    AgencyResponse:
       type: object
       properties:
-        error:
-          type: string
-        details:
-          type: string
-    UnauthorizedResponse:
+        code: { type: string }
+        name: { type: string }
+        country: { type: string }
+        city: { type: string, nullable: true }
+        status: { type: string }
+    CreateAccountRequest:
+      type: object
+      required: [userEmail, agencyCode, label, currency]
+      properties:
+        userEmail: { type: string, format: email }
+        agencyCode: { type: string }
+        label: { type: string, example: "Main Account" }
+        currency: { type: string, example: "USD" }
+    AccountResponse:
       type: object
       properties:
-        error:
-          type: string
-          example: "NOT AUTHORIZED"
-        reason:
-          type: string
+        accountNumber: { type: string, example: "123456-7" }
+        userEmail: { type: string }
+        agencyCode: { type: string, nullable: true }
+        label: { type: string }
+        currency: { type: string }
+    OnboardingRequest:
+      type: object
+      required: [fullName, email, password, agencyCode]
+      properties:
+        fullName: { type: string }
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+        locale: { type: string, example: "en" }
+        agencyCode: { type: string, example: "0001" }
+        accountLabel: { type: string, example: "Main Account" }
+        currency: { type: string, example: "USD" }
+    OnboardingResponse:
+      type: object
+      properties:
+        userEmail: { type: string }
+        accountNumber: { type: string }
+        agencyCode: { type: string }
+        status: { type: string }
+    CustomerResponse:
+      type: object
+      properties:
+        userEmail: { type: string }
+        accountNumber: { type: string }
+        agencyCode: { type: string }
+        status: { type: string }
+    CustomerStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [active, blocked, pending, closed] }
+    CustomerLoginRequest:
+      type: object
+      required: [agencyCode, accountNumber, password]
+      properties:
+        agencyCode: { type: string }
+        accountNumber: { type: string, example: "123456-7" }
+        password: { type: string, format: password }
+    CustomerLoginResponse:
+      type: object
+      properties:
+        authenticated: { type: boolean }
+        message: { type: string, example: SUCCESS }
+        userEmail: { type: string }
+        accountNumber: { type: string }
+        agencyCode: { type: string }
+    ChangePasswordRequest:
+      type: object
+      required: [old_password, new_password]
+      properties:
+        old_password: { type: string, format: password }
+        new_password: { type: string, format: password }
+    ResetPasswordRequest:
+      type: object
+      required: [new_password]
+      properties:
+        new_password: { type: string, format: password }
+paths:
+  /auth/token:
+    post:
+      summary: Generate Token
+      description: Generates a new JWT token for API access (fresh token per call, no cache)
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GenerateTokenRequest" }
+      responses:
+        "201": { description: Token generated successfully, content: { application/json: { schema: { $ref: "#/components/schemas/TokenResponse" } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: Invalid credentials, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "500": { description: Internal server error, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /auth/validate:
+    post:
+      summary: Validate Token
+      description: Validates a JWT token
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ValidateTokenRequest" }
+      responses:
+        "200": { description: Authorized, content: { application/json: { schema: { $ref: "#/components/schemas/ValidateTokenResponse" } } } }
+        "400": { description: Invalid request body, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: NOT AUTHORIZED, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /api/v1/agencies:
+    get:
+      summary: List Agencies
+      description: Lists active banking branches for onboarding selection
+      tags: [Agency]
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: Authorization, in: header, required: true, schema: { type: string }, description: "Bearer token" }
+        - { name: limit, in: query, required: false, schema: { type: integer, default: 100 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/AgencyResponse" } } } } }
+        "401": { description: Unauthorized, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+    post:
+      summary: Create Agency
+      description: Creates a banking branch
+      tags: [Agency]
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: Authorization, in: header, required: true, schema: { type: string }, description: "Bearer token" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AgencyRequest" }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/AgencyResponse" } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: Unauthorized, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "409": { description: Conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /api/v1/agencies/{code}:
+    get:
+      summary: Get Agency
+      description: Resolves a banking branch by code
+      tags: [Agency]
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: Authorization, in: header, required: true, schema: { type: string }, description: "Bearer token" }
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AgencyResponse" } } } }
+        "401": { description: Unauthorized, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /api/v1/accounts:
+    post:
+      summary: Create Account
+      description: Creates a bank account for an existing user in a selected agency
+      tags: [Account]
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: Authorization, in: header, required: true, schema: { type: string }, description: "Bearer token" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateAccountRequest" }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/AccountResponse" } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: Unauthorized, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+    get:
+      summary: List Accounts by Agency
+      description: Lists accounts for a banking branch
+      tags: [Account]
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: Authorization, in: header, required: true, schema: { type: string }, description: "Bearer token" }
+        - { name: agencyCode, in: query, required: true, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer, default: 100 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/AccountResponse" } } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: Unauthorized, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /api/v1/accounts/{accountNumber}:
+    get:
+      summary: Get Account
+      description: Resolves an account by account number
+      tags: [Account]
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: Authorization, in: header, required: true, schema: { type: string }, description: "Bearer token" }
+        - { name: accountNumber, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AccountResponse" } } } }
+        "400": { description: Invalid account number, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: Unauthorized, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /api/v1/agencies/{code}/accounts:
+    get:
+      summary: List Accounts by Agency (path)
+      description: Lists accounts for a banking branch (path param)
+      tags: [Account]
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: Authorization, in: header, required: true, schema: { type: string }, description: "Bearer token" }
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer, default: 100 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/AccountResponse" } } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: Unauthorized, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /api/v1/customers:
+    post:
+      summary: Onboard Customer
+      description: Registers a customer, creates the account and links it to the selected agency
+      tags: [Customer]
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: Authorization, in: header, required: true, schema: { type: string }, description: "Bearer token" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OnboardingRequest" }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/OnboardingResponse" } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: Unauthorized, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "500": { description: Internal error, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /api/v1/customers/by-email/{email}:
+    get:
+      summary: Get Customer by Email
+      description: Resolves a customer by user email
+      tags: [Customer]
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: Authorization, in: header, required: true, schema: { type: string }, description: "Bearer token" }
+        - { name: email, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CustomerResponse" } } } }
+        "400": { description: Invalid email, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: Unauthorized, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /api/v1/customers/by-account/{accountNumber}:
+    get:
+      summary: Get Customer by Account
+      description: Resolves a customer by account number
+      tags: [Customer]
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: Authorization, in: header, required: true, schema: { type: string }, description: "Bearer token" }
+        - { name: accountNumber, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CustomerResponse" } } } }
+        "400": { description: Invalid account number, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: Unauthorized, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /api/v1/customers/{email}/status:
+    patch:
+      summary: Update Customer Status
+      description: Updates customer status by user email
+      tags: [Customer]
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: Authorization, in: header, required: true, schema: { type: string }, description: "Bearer token" }
+        - { name: email, in: path, required: true, schema: { type: string } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [active, blocked, pending, closed] } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomerStatusRequest" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CustomerResponse" } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: Unauthorized, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /api/v1/auth/login:
+    post:
+      summary: Customer Login
+      description: Authenticates a customer by agency code, account number and password. Requires Bearer token from POST /auth/token.
+      tags: [Auth]
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: Authorization, in: header, required: true, schema: { type: string }, description: "Bearer token" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomerLoginRequest" }
+      responses:
+        "200": { description: Login successful }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: Invalid credentials, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /api/v1/customers/{email}/change-password:
+    post:
+      summary: Change Password
+      description: Changes customer password by email (requires old password)
+      tags: [Customer]
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: Authorization, in: header, required: true, schema: { type: string }, description: "Bearer token" }
+        - { name: email, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangePasswordRequest" }
+      responses:
+        "200": { description: Password changed successfully }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: Unauthorized, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: User not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /api/v1/customers/{email}/reset-password:
+    post:
+      summary: Reset Password
+      description: Resets customer password by email (no old password verification)
+      tags: [Customer]
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: Authorization, in: header, required: true, schema: { type: string }, description: "Bearer token" }
+        - { name: email, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResetPasswordRequest" }
+      responses:
+        "200": { description: Password reset successfully }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: Unauthorized, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: User not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
