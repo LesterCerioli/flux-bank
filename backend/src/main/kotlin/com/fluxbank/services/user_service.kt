@@ -36,6 +36,16 @@ object UserService {
         }
     }
 
+    fun registerUser(
+        fullName: String,
+        email: String,
+        password: String,
+        locale: String = "en"
+    ): Boolean {
+        val passwordHash = PasswordHasher.hash(password)
+        return createUser(fullName, email, passwordHash, locale)
+    }
+
     fun resolveByEmail(email: String): UserRecord? {
         val sql = """
             SELECT full_name, email, locale, password_hash
@@ -53,7 +63,7 @@ object UserService {
                             fullName = rs.getString("full_name"),
                             email = rs.getString("email"),
                             locale = rs.getString("locale"),
-                            passwordHash = rs.getString("password_hash")
+                            passwordHash = rs.getString("password_hash") ?: ""
                         )
                     } else {
                         null
@@ -78,4 +88,23 @@ object UserService {
             }
         }
     }
+
+    fun changePasswordByEmail(email: String, oldPassword: String, newPassword: String): PasswordChangeResult {
+        val user = resolveByEmail(email) ?: return PasswordChangeResult.USER_NOT_FOUND
+        if (!PasswordHasher.verify(oldPassword, user.passwordHash)) return PasswordChangeResult.INVALID_CURRENT_PASSWORD
+        val updated = updatePasswordHashByEmail(email, PasswordHasher.hash(newPassword))
+        return if (updated) PasswordChangeResult.SUCCESS else PasswordChangeResult.USER_NOT_FOUND
+    }
+
+    fun resetPasswordByEmail(email: String, newPassword: String): PasswordChangeResult {
+        val user = resolveByEmail(email) ?: return PasswordChangeResult.USER_NOT_FOUND
+        val updated = updatePasswordHashByEmail(email, PasswordHasher.hash(newPassword))
+        return if (updated) PasswordChangeResult.SUCCESS else PasswordChangeResult.USER_NOT_FOUND
+    }
+}
+
+enum class PasswordChangeResult {
+    SUCCESS,
+    USER_NOT_FOUND,
+    INVALID_CURRENT_PASSWORD
 }
