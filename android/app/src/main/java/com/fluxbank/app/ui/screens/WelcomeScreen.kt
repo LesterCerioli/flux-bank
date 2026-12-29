@@ -1,6 +1,5 @@
 package com.fluxbank.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,13 +33,12 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SouthWest
 import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +46,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -56,12 +55,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import com.fluxbank.app.ui.components.FluxPrimaryButton
+import com.fluxbank.app.ui.components.FluxSecondaryButton
 import com.fluxbank.app.ui.theme.CardBackground
 import com.fluxbank.app.ui.theme.PrimaryAccent
 import com.fluxbank.app.ui.theme.PrimaryBackground
 import com.fluxbank.app.ui.theme.PrimaryText
 import com.fluxbank.app.ui.theme.SecondaryAccent
-import com.fluxbank.app.ui.theme.SecondaryBackground
 import com.fluxbank.app.ui.theme.SecondaryText
 import com.fluxbank.app.ui.theme.SuccessAccent
 
@@ -71,6 +74,10 @@ fun WelcomeScreen(
     onLogin: () -> Unit
 ) {
     val scroll = rememberScrollState()
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        reveal.animateTo(1f, animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing))
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -92,21 +99,34 @@ fun WelcomeScreen(
                 .verticalScroll(scroll)
                 .padding(horizontal = 24.dp, vertical = 16.dp)
         ) {
-            Header()
+            AnimatedReveal(progress = reveal.value, delay = 0f) { Header() }
             Spacer(Modifier.height(28.dp))
-            HeroSection()
+            AnimatedReveal(progress = reveal.value, delay = 0.08f) { HeroSection(onCreateAccount = onCreateAccount, onLogin = onLogin) }
             Spacer(Modifier.height(28.dp))
-            HeroIllustration(modifier = Modifier.fillMaxWidth())
+            AnimatedReveal(progress = reveal.value, delay = 0.16f) { HeroIllustration(modifier = Modifier.fillMaxWidth()) }
             Spacer(Modifier.height(24.dp))
-            TrustIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+            AnimatedReveal(progress = reveal.value, delay = 0.24f) { TrustIndicator(modifier = Modifier.align(Alignment.CenterHorizontally)) }
             Spacer(Modifier.height(28.dp))
-            BenefitsSection()
-            Spacer(Modifier.height(28.dp))
-            PrimaryActions(onCreateAccount = onCreateAccount, onLogin = onLogin)
+            AnimatedReveal(progress = reveal.value, delay = 0.32f) { BenefitsSection() }
             Spacer(Modifier.height(24.dp))
-            Footer(modifier = Modifier.align(Alignment.CenterHorizontally))
+            AnimatedReveal(progress = reveal.value, delay = 0.40f) { Footer(modifier = Modifier.align(Alignment.CenterHorizontally)) }
             Spacer(Modifier.height(16.dp))
         }
+    }
+}
+
+@Composable
+private fun AnimatedReveal(progress: Float, delay: Float, content: @Composable () -> Unit) {
+    val p = ((progress - delay) / (1f - delay)).coerceIn(0f, 1f)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                alpha = p
+                translationY = (1f - p) * 40f
+            }
+    ) {
+        content()
     }
 }
 
@@ -196,7 +216,7 @@ private fun Header() {
 }
 
 @Composable
-private fun HeroSection() {
+private fun HeroSection(onCreateAccount: () -> Unit, onLogin: () -> Unit) {
     Text(
         text = buildAnnotatedString {
             append("Banking that moves\n")
@@ -218,10 +238,20 @@ private fun HeroSection() {
         color = SecondaryText,
         modifier = Modifier.fillMaxWidth(0.92f)
     )
+    Spacer(Modifier.height(22.dp))
+    PrimaryActions(onCreateAccount = onCreateAccount, onLogin = onLogin)
 }
 
 @Composable
 private fun HeroIllustration(modifier: Modifier = Modifier) {
+    val float = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            float.animateTo(1f, animationSpec = tween(2200, easing = FastOutSlowInEasing))
+            float.animateTo(0f, animationSpec = tween(2200, easing = FastOutSlowInEasing))
+        }
+    }
+    val drift = (float.value - 0.5f) * 10f
     Box(
         modifier = modifier.height(360.dp),
         contentAlignment = Alignment.TopCenter
@@ -229,7 +259,7 @@ private fun HeroIllustration(modifier: Modifier = Modifier) {
         // Back card
         Box(
             modifier = Modifier
-                .offset(x = 72.dp, y = 40.dp)
+                .offset(x = 72.dp, y = (40f - drift).dp)
                 .size(width = 210.dp, height = 130.dp)
                 .shadow(24.dp, RoundedCornerShape(18.dp), ambientColor = PrimaryAccent, spotColor = PrimaryAccent)
                 .clip(RoundedCornerShape(18.dp))
@@ -260,7 +290,7 @@ private fun HeroIllustration(modifier: Modifier = Modifier) {
         // Phone mockup
         Box(
             modifier = Modifier
-                .offset(x = (-30).dp, y = 10.dp)
+                .offset(x = (-30).dp, y = (10f + drift).dp)
                 .size(width = 220.dp, height = 340.dp)
                 .shadow(30.dp, RoundedCornerShape(36.dp), ambientColor = PrimaryAccent, spotColor = SecondaryAccent)
                 .clip(RoundedCornerShape(36.dp))
@@ -448,45 +478,9 @@ private fun BenefitCard(icon: ImageVector, title: String, description: String) {
 
 @Composable
 private fun PrimaryActions(onCreateAccount: () -> Unit, onLogin: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button(
-            onClick = onCreateAccount,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(listOf(PrimaryAccent, SecondaryAccent)),
-                        RoundedCornerShape(16.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    "Create an Account",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                )
-            }
-        }
-
-        OutlinedButton(
-            onClick = onLogin,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp),
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.5.dp, PrimaryAccent),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryAccent)
-        ) {
-            Text("Log In", fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = PrimaryAccent)
-        }
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        FluxPrimaryButton(text = "Create an Account", onClick = onCreateAccount)
+        FluxSecondaryButton(text = "Log In", onClick = onLogin)
     }
 }
 

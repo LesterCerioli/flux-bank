@@ -30,6 +30,7 @@ import com.fluxbank.app.ui.screens.InsightsScreen
 import com.fluxbank.app.ui.screens.ProfileScreen
 import com.fluxbank.app.ui.screens.WalletScreen
 import com.fluxbank.app.ui.screens.WelcomeScreen
+import com.fluxbank.app.ui.onboarding.OnboardingScreen
 import com.fluxbank.app.ui.theme.CardBackground
 import com.fluxbank.app.ui.theme.PrimaryAccent
 import com.fluxbank.app.ui.theme.SecondaryText
@@ -73,16 +74,13 @@ fun AppNavigation() {
             )
         }
         composable(Routes.REGISTER) {
-            AuthPlaceholderScreen(
-                title = "Create an Account",
-                subtitle = "Start your premium digital banking experience.",
-                primaryAction = "Continue to demo home",
-                onPrimary = {
+            OnboardingScreen(
+                onBackToWelcome = { rootNav.popBackStack() },
+                onFinished = {
                     rootNav.navigate(Routes.MAIN) {
                         popUpTo(Routes.WELCOME) { inclusive = true }
                     }
-                },
-                onBack = { rootNav.popBackStack() }
+                }
             )
         }
         composable(Routes.MAIN) {
